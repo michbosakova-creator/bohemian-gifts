@@ -3185,7 +3185,7 @@ function vydRenderImageQueue(){
         </div>`;
     }).join('');
     wrap.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;padding:4px">${thumbs}</div>
-      <div style="font-size:13px;color:#555;margin-top:6px">${_vydPendingImages.length} soubor${_vydPendingImages.length>1?'y':'} — přidejte další nebo spusťte čtení AI</div>`;
+      <div style="font-size:13px;color:#555;margin-top:6px">${_vydPendingImages.length} soubor${_vydPendingImages.length>1?'y':''} — přidejte další nebo spusťte čtení AI</div>`;
     wrap.style.display='block';
     drop.innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
