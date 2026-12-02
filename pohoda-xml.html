@@ -14,8 +14,11 @@
   header h1 { font-size: 1.25rem; font-weight: 600; }
   header .badge { background: #e8a020; color: white; font-size: 0.7rem; padding: 3px 8px; border-radius: 12px; font-weight: 700; letter-spacing: 0.5px; }
 
-  .tab-nav-bar { background: #152e4a; padding: 0 32px; display: flex; }
-  .tab-btn { padding: 13px 22px; background: none; border: none; color: #7fa8cc; font-size: 0.9rem; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; }
+  .tab-nav-bar { background: #152e4a; padding: 0 32px; display: flex; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #2a4a6a #152e4a; }
+  .tab-nav-bar::-webkit-scrollbar { height: 4px; }
+  .tab-nav-bar::-webkit-scrollbar-track { background: #152e4a; }
+  .tab-nav-bar::-webkit-scrollbar-thumb { background: #2a4a6a; border-radius: 2px; }
+  .tab-btn { padding: 13px 22px; background: none; border: none; color: #7fa8cc; font-size: 0.9rem; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; flex-shrink: 0; white-space: nowrap; }
   .tab-btn:hover { color: #b8d4ed; }
   .tab-btn.active { color: white; border-bottom-color: #e8a020; }
 
