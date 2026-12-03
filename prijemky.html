@@ -699,12 +699,22 @@ Pravidla pro JSON:
     if(data.error) throw new Error(data.error.message);
     const aiText = (data.content?.[0]?.text||'').trim();
 
-    // Extract JSON between <JSON> tags
+    // Extract JSON — try multiple patterns in order
+    let arrMatch = null;
+    // 1. <JSON>...</JSON> tags
     const tagMatch = aiText.match(/<JSON>\s*([\s\S]*?)\s*<\/JSON>/i);
-    const jsonStr = tagMatch ? tagMatch[1] : aiText.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
-    const arrMatch = jsonStr.match(/\[[\s\S]*\]/);
+    if(tagMatch) arrMatch = tagMatch[1].match(/\[[\s\S]*\]/);
+    // 2. ```json ... ``` code block anywhere in text
     if(!arrMatch) {
-      // Show AI reasoning + error
+      const cbMatch = aiText.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if(cbMatch) arrMatch = cbMatch[1].match(/\[[\s\S]*\]/);
+    }
+    // 3. Any [...] array in the full response
+    if(!arrMatch) arrMatch = aiText.match(/\[[\s\S]*?\]/);
+    // 4. Greedy fallback
+    if(!arrMatch) arrMatch = aiText.match(/\[[\s\S]*\]/);
+
+    if(!arrMatch) {
       setStatus('error', `AI nedokázala extrahovat data.<br><pre style="font-size:0.75rem;white-space:pre-wrap;max-height:300px;overflow:auto;margin-top:6px">${esc(aiText.slice(0,1200))}</pre>`);
       btn.disabled = false; btn.textContent = '🔍 Extrahovat zákazníky a položky';
       return;
