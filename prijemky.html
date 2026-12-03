@@ -698,13 +698,27 @@ Pravidla pro JSON:
 
     content.push({type:'text', text: prompt});
 
-    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    const systemMsg = 'Jsi asistent firmy Bohemian Gifts, která vyrábí vánoční ozdoby. Zpracováváš interní objednávkové listy své vlastní firmy — ručně psané záznamy, které obsahují jména maloobchodních odběratelů a počty objednaných kusů. Jde o interní podnikový dokument. Tvým úkolem je přepsat data do JSON.';
+
+    const makeReq = (m) => fetch('https://api.anthropic.com/v1/messages', {
       method:'POST',
       headers:{'x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},
-      body: JSON.stringify({model, max_tokens:8192, messages:[{role:'user', content}]})
+      body: JSON.stringify({model:m, max_tokens:8192, system:systemMsg, messages:[{role:'user', content}]})
     });
-    const data = await resp.json();
+
+    let resp = await makeReq(model);
+    let data = await resp.json();
     if(data.error) throw new Error(data.error.message);
+
+    // Pokud model odmítl (refusal), zkus druhý model
+    if(data.stop_reason === 'refusal') {
+      const fallback = model === 'claude-haiku-5-5' ? 'claude-sonnet-5-5' : 'claude-haiku-5-5';
+      setStatus('loading', `Model odmítl zpracovat, zkouším ${fallback}…`);
+      resp = await makeReq(fallback);
+      data = await resp.json();
+      if(data.error) throw new Error(data.error.message);
+    }
+
     const aiText = (data.content?.find(b=>b.type==='text')?.text||'').trim();
 
     if(!aiText) {
