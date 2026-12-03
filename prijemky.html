@@ -707,6 +707,12 @@ Pravidla pro JSON:
     if(data.error) throw new Error(data.error.message);
     const aiText = (data.content?.find(b=>b.type==='text')?.text||'').trim();
 
+    if(!aiText) {
+      const blockTypes = (data.content||[]).map(b=>b.type).join(', ');
+      const stopReason = data.stop_reason||'?';
+      throw new Error(`API nevrátilo text. stop_reason: ${stopReason}, bloky: [${blockTypes||'žádné'}]`);
+    }
+
     // Extract JSON — try multiple patterns in order
     let arrMatch = null;
     // 1. <JSON>...</JSON> tags
