@@ -182,7 +182,7 @@
     <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:24px">
       <label style="font-size:0.82rem;font-weight:600;color:#555">Model AI</label>
       <select id="poh-s-model" style="padding:9px 12px;border:1.5px solid #d0d7e0;border-radius:6px;font-size:0.92rem;background:#fff;cursor:pointer">
-        <option value="claude-haiku-4-5-20251001">Haiku — rychlý, kratší dokumenty</option>
+        <option value="claude-haiku-5-5">Haiku — rychlý, kratší dokumenty</option>
         <option value="claude-sonnet-5-5">Sonnet — přesný, velké dokumenty ✓</option>
       </select>
     </div>
@@ -264,7 +264,7 @@
       <!-- API key a model jsou nyní v Nastavení (⚙) — hidden inputy pro zpětnou kompatibilitu -->
       <input type="password" id="inv-api-key" style="display:none">
       <select id="inv-model" style="display:none">
-        <option value="claude-haiku-4-5-20251001">Haiku</option>
+        <option value="claude-haiku-5-5">Haiku</option>
         <option value="claude-sonnet-5-5">Sonnet</option>
       </select>
       <div id="img-api-row" style="display:none"></div>
@@ -1144,7 +1144,7 @@ Odpověz POUZE validním JSON, žádný markdown.`;
     const resp=await fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},
-      body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:2048,
+      body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:2048,
         messages:[{role:'user',content:verifyContent}]})
     });
     if(!resp.ok){const e=await resp.json();throw new Error(e.error?.message||'HTTP '+resp.status);}
@@ -3272,7 +3272,7 @@ async function vydReadWithAI(){
         'content-type':'application/json'
       },
       body:JSON.stringify({
-        model:'claude-haiku-4-5-20251001',
+        model:'claude-haiku-5-5',
         max_tokens:2048,
         messages:[{role:'user',content}]
       })
@@ -3616,7 +3616,7 @@ async function epriReadWithAI(){
     const resp = await fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},
-      body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:2048,messages:[{role:'user',content}]})
+      body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:2048,messages:[{role:'user',content}]})
     });
     if(!resp.ok){ const err=await resp.json().catch(()=>({})); throw new Error(err.error?.message||`HTTP ${resp.status}`); }
     statusEl.textContent='Parsování odpovědi...';
@@ -3847,9 +3847,14 @@ function epriDownloadXml(){
 }
 
 // ── Nastavení (settings modal) ────────────────────────────────────────────────
+const VALID_MODELS=['claude-haiku-5-5','claude-sonnet-5-5'];
+function getAppModel(){
+  const m=localStorage.getItem('app_model')||'claude-haiku-5-5';
+  return VALID_MODELS.includes(m)?m:'claude-haiku-5-5';
+}
 function openPohSettings(){
   const k=localStorage.getItem('vydejka_api_key')||'';
-  const m=localStorage.getItem('app_model')||'claude-haiku-4-5-20251001';
+  const m=getAppModel();
   document.getElementById('poh-s-api-key').value=k;
   document.getElementById('poh-s-model').value=m;
   document.getElementById('poh-settings-modal').style.display='flex';
@@ -3872,7 +3877,9 @@ function savePohSettings(){
 // Načti uložený klíč a model do hidden inputů
 (function initPohSettings(){
   const k=localStorage.getItem('vydejka_api_key')||'';
-  const m=localStorage.getItem('app_model')||'claude-haiku-4-5-20251001';
+  const m=getAppModel();
+  // Migruj starý model ID do localStorage
+  localStorage.setItem('app_model',m);
   if(k) document.getElementById('inv-api-key').value=k;
   document.getElementById('inv-model').value=m;
   document.getElementById('img-api-model-label').textContent=m.includes('sonnet')?'Sonnet':'Haiku';
