@@ -1117,6 +1117,11 @@ function showProductSummary() {
       <h2 style="font-size:1rem;font-weight:700;color:#1a3a5c">📊 Souhrn produktů</h2>
       <button onclick="document.getElementById('product-summary-modal').remove()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#888">×</button>
     </div>
+    <div style="margin-bottom:14px">
+      <button id="summary-merge-btn" onclick="mergeSummaryToCustomer()" style="background:#1a7a3a;color:#fff;border:none;border-radius:7px;padding:9px 18px;font-size:0.88rem;font-weight:700;cursor:pointer;width:100%">
+        ➕ Sloučit vybrané do jedné příjemky
+      </button>
+    </div>
     <div style="font-size:0.8rem;font-weight:600;color:#555;margin-bottom:6px">Vyberte zákazníky:</div>
     <div style="display:flex;flex-wrap:wrap;gap:0 24px;padding:10px 12px;background:#f8faff;border:1.5px solid #e0e8f5;border-radius:8px;margin-bottom:14px">
       ${custCheckboxes}
@@ -1151,16 +1156,18 @@ function recalcSummary() {
     if(!checked.has(ci)) return;
     c.items.forEach(it => {
       if(!it.code) return;
-      if(!totals[it.code]) totals[it.code] = {code:it.code, name:it.name||'', qty:0};
+      if(!totals[it.code]) totals[it.code] = {code:it.code, name:it.name||'', qty:0, purchasePrice:it.purchasePrice||null};
       totals[it.code].qty += Number(it.qty)||0;
     });
   });
   const rows = Object.values(totals).sort((a,b)=>a.code.localeCompare(b.code));
   const tbody = document.getElementById('summary-tbody');
   const totalEl = document.getElementById('summary-total');
+  const mergeBtn = document.getElementById('summary-merge-btn');
   if(!rows.length) {
     tbody.innerHTML = `<tr><td colspan="3" style="padding:12px;text-align:center;color:#aaa;font-size:0.85rem">Žádné produkty</td></tr>`;
     totalEl.textContent = '0';
+    if(mergeBtn) mergeBtn.disabled = true;
     return;
   }
   tbody.innerHTML = rows.map(r =>
@@ -1169,6 +1176,54 @@ function recalcSummary() {
      <td style="padding:6px 10px;text-align:right;font-weight:700">${r.qty}</td></tr>`
   ).join('');
   totalEl.textContent = rows.reduce((s,r)=>s+r.qty, 0);
+  if(mergeBtn) mergeBtn.disabled = (checked.size < 1);
+}
+
+function mergeSummaryToCustomer() {
+  const checkedIndices = [...document.querySelectorAll('#product-summary-modal input[data-ci]:checked')]
+    .map(el=>Number(el.dataset.ci));
+  if(!checkedIndices.length) return;
+
+  // Sečti položky
+  const totals = {};
+  checkedIndices.forEach(ci => {
+    _customers[ci].items.forEach(it => {
+      if(!it.code) return;
+      if(!totals[it.code]) totals[it.code] = {code:it.code, name:it.name||'', qty:0, purchasePrice:it.purchasePrice||null, unitPrice:it.unitPrice||null};
+      totals[it.code].qty += Number(it.qty)||0;
+    });
+  });
+
+  const mergedItems = Object.values(totals).sort((a,b)=>a.code.localeCompare(b.code));
+  if(!mergedItems.length) { alert('Žádné položky k sloučení.'); return; }
+
+  // Nové číslo příjemky — za poslední
+  const lastNum = _customers.length ? _customers[_customers.length-1].receiptNumber : '26OL600001';
+  const newNum = fmtNum(lastNum, 1);
+
+  const names = checkedIndices.map(ci => _customers[ci].customerName).filter(Boolean);
+  const mergedName = names.join(' + ');
+
+  const merged = {
+    customerName: mergedName,
+    ico: '',
+    note: 'Sloučeno',
+    receiptNumber: newNum,
+    items: mergedItems
+  };
+
+  _customers.push(merged);
+  try { localStorage.setItem('prijemky_last_customers', JSON.stringify(_customers)); } catch(e) {}
+  saveLastReceiptNumber(newNum);
+  loadLastReceiptNumber();
+  renderCustomers();
+  runValidation();
+  document.getElementById('product-summary-modal').remove();
+  // Scroll na nový záznam
+  setTimeout(() => {
+    const cards = document.querySelectorAll('.customer-card');
+    if(cards.length) cards[cards.length-1].scrollIntoView({behavior:'smooth', block:'start'});
+  }, 100);
 }
 
 function fmtNum(baseNumber, offset) {
