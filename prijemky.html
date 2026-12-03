@@ -223,6 +223,14 @@ td input.warn { border-color: #e67e22; background: #fff8f2; }
       <button class="btn-primary green" onclick="downloadAllXML()">⬇ XML (ZIP)</button>
       <button class="btn-primary green" onclick="downloadAllSeparate()">⬇ XML zvlášť</button>
       <span id="dl-status"></span>
+      <div style="position:relative;margin-left:auto" id="more-menu-wrap">
+        <button onclick="toggleMoreMenu()" style="background:rgba(255,255,255,0.15);border:none;border-radius:6px;color:white;padding:7px 12px;font-size:1rem;cursor:pointer;line-height:1" title="Další možnosti">⋯</button>
+        <div id="more-menu" style="display:none;position:absolute;right:0;bottom:calc(100% + 6px);background:white;border:1.5px solid #d0d7e0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.15);min-width:220px;z-index:100;overflow:hidden">
+          <button onclick="showProductSummary();toggleMoreMenu()" style="display:block;width:100%;text-align:left;padding:11px 16px;background:none;border:none;cursor:pointer;font-size:0.88rem;color:#1a3a5c;font-family:inherit" onmouseover="this.style.background='#f0f4ff'" onmouseout="this.style.background='none'">
+            📊 Souhrn produktů (sečíst vše)
+          </button>
+        </div>
+      </div>
     </div>
     <div style="background:#1e3f60;border-radius:8px;padding:14px 18px;margin-top:8px">
       <div style="color:#a0c8e8;font-size:0.82rem;font-weight:600;margin-bottom:10px">📎 Skeny k fakturám (max. 5 souborů)</div>
@@ -1077,6 +1085,65 @@ function buildCustomers() {
   runValidation();
   document.getElementById('review-section').style.display = 'block';
   document.getElementById('review-section').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function toggleMoreMenu() {
+  const m = document.getElementById('more-menu');
+  m.style.display = m.style.display === 'none' ? 'block' : 'none';
+}
+document.addEventListener('click', e => {
+  if(!document.getElementById('more-menu-wrap')?.contains(e.target))
+    document.getElementById('more-menu').style.display = 'none';
+});
+
+function showProductSummary() {
+  // Sečti množství všech produktů přes všechny zákazníky
+  const totals = {};
+  _customers.forEach(c => {
+    c.items.forEach(it => {
+      if(!it.code) return;
+      const key = it.code;
+      if(!totals[key]) totals[key] = {code: it.code, name: it.name||'', qty: 0};
+      totals[key].qty += Number(it.qty)||0;
+    });
+  });
+  const rows = Object.values(totals).sort((a,b)=>a.code.localeCompare(b.code));
+  if(!rows.length) { alert('Žádné produkty k zobrazení.'); return; }
+
+  const existing = document.getElementById('product-summary-modal');
+  if(existing) existing.remove();
+
+  const tbody = rows.map(r =>
+    `<tr><td style="padding:6px 10px;font-family:monospace;font-size:0.85rem">${esc(r.code)}</td>
+     <td style="padding:6px 10px;font-size:0.85rem">${esc(r.name)}</td>
+     <td style="padding:6px 10px;text-align:right;font-weight:700;font-size:0.9rem">${r.qty}</td></tr>`
+  ).join('');
+
+  const total = rows.reduce((s,r)=>s+r.qty, 0);
+
+  const dlg = document.createElement('div');
+  dlg.id = 'product-summary-modal';
+  dlg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+  dlg.innerHTML = `<div style="background:white;border-radius:12px;padding:28px;width:480px;max-width:95vw;max-height:85vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,0.22)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h2 style="font-size:1rem;font-weight:700;color:#1a3a5c">📊 Souhrn všech produktů</h2>
+      <button onclick="document.getElementById('product-summary-modal').remove()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#888">×</button>
+    </div>
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr style="background:#f0f4fb">
+        <th style="padding:7px 10px;text-align:left;font-size:0.8rem;color:#555">Kód</th>
+        <th style="padding:7px 10px;text-align:left;font-size:0.8rem;color:#555">Název</th>
+        <th style="padding:7px 10px;text-align:right;font-size:0.8rem;color:#555">Celkem ks</th>
+      </tr></thead>
+      <tbody>${tbody}</tbody>
+      <tfoot><tr style="border-top:2px solid #e0e8f5;background:#f8faff">
+        <td colspan="2" style="padding:8px 10px;font-weight:700;font-size:0.88rem">Celkem všech</td>
+        <td style="padding:8px 10px;text-align:right;font-weight:700;font-size:1rem;color:#1a3a5c">${total}</td>
+      </tr></tfoot>
+    </table>
+  </div>`;
+  dlg.addEventListener('click', e => { if(e.target===dlg) dlg.remove(); });
+  document.body.appendChild(dlg);
 }
 
 function fmtNum(baseNumber, offset) {
