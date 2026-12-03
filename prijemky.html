@@ -1097,53 +1097,78 @@ document.addEventListener('click', e => {
 });
 
 function showProductSummary() {
-  // Sečti množství všech produktů přes všechny zákazníky
-  const totals = {};
-  _customers.forEach(c => {
-    c.items.forEach(it => {
-      if(!it.code) return;
-      const key = it.code;
-      if(!totals[key]) totals[key] = {code: it.code, name: it.name||'', qty: 0};
-      totals[key].qty += Number(it.qty)||0;
-    });
-  });
-  const rows = Object.values(totals).sort((a,b)=>a.code.localeCompare(b.code));
-  if(!rows.length) { alert('Žádné produkty k zobrazení.'); return; }
-
+  if(!_customers.length) { alert('Žádní zákazníci k zobrazení.'); return; }
   const existing = document.getElementById('product-summary-modal');
   if(existing) existing.remove();
-
-  const tbody = rows.map(r =>
-    `<tr><td style="padding:6px 10px;font-family:monospace;font-size:0.85rem">${esc(r.code)}</td>
-     <td style="padding:6px 10px;font-size:0.85rem">${esc(r.name)}</td>
-     <td style="padding:6px 10px;text-align:right;font-weight:700;font-size:0.9rem">${r.qty}</td></tr>`
-  ).join('');
-
-  const total = rows.reduce((s,r)=>s+r.qty, 0);
 
   const dlg = document.createElement('div');
   dlg.id = 'product-summary-modal';
   dlg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;display:flex;align-items:center;justify-content:center';
-  dlg.innerHTML = `<div style="background:white;border-radius:12px;padding:28px;width:480px;max-width:95vw;max-height:85vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,0.22)">
+
+  const custCheckboxes = _customers.map((c,ci) =>
+    `<label style="display:flex;align-items:center;gap:8px;padding:5px 0;cursor:pointer;font-size:0.88rem">
+      <input type="checkbox" data-ci="${ci}" checked onchange="recalcSummary()" style="width:15px;height:15px;cursor:pointer">
+      <span>${esc(c.customerName||'Zákazník '+(ci+1))}</span>
+    </label>`
+  ).join('');
+
+  dlg.innerHTML = `<div style="background:white;border-radius:12px;padding:24px;width:520px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,0.22)">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-      <h2 style="font-size:1rem;font-weight:700;color:#1a3a5c">📊 Souhrn všech produktů</h2>
+      <h2 style="font-size:1rem;font-weight:700;color:#1a3a5c">📊 Souhrn produktů</h2>
       <button onclick="document.getElementById('product-summary-modal').remove()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#888">×</button>
     </div>
-    <table style="width:100%;border-collapse:collapse">
-      <thead><tr style="background:#f0f4fb">
-        <th style="padding:7px 10px;text-align:left;font-size:0.8rem;color:#555">Kód</th>
-        <th style="padding:7px 10px;text-align:left;font-size:0.8rem;color:#555">Název</th>
-        <th style="padding:7px 10px;text-align:right;font-size:0.8rem;color:#555">Celkem ks</th>
-      </tr></thead>
-      <tbody>${tbody}</tbody>
-      <tfoot><tr style="border-top:2px solid #e0e8f5;background:#f8faff">
-        <td colspan="2" style="padding:8px 10px;font-weight:700;font-size:0.88rem">Celkem všech</td>
-        <td style="padding:8px 10px;text-align:right;font-weight:700;font-size:1rem;color:#1a3a5c">${total}</td>
-      </tr></tfoot>
-    </table>
+    <div style="font-size:0.8rem;font-weight:600;color:#555;margin-bottom:6px">Vyberte zákazníky:</div>
+    <div style="display:flex;flex-wrap:wrap;gap:0 24px;padding:10px 12px;background:#f8faff;border:1.5px solid #e0e8f5;border-radius:8px;margin-bottom:14px">
+      ${custCheckboxes}
+    </div>
+    <div style="overflow:auto;flex:1">
+      <table style="width:100%;border-collapse:collapse" id="summary-table">
+        <thead><tr style="background:#f0f4fb">
+          <th style="padding:7px 10px;text-align:left;font-size:0.8rem;color:#555">Kód</th>
+          <th style="padding:7px 10px;text-align:left;font-size:0.8rem;color:#555">Název</th>
+          <th style="padding:7px 10px;text-align:right;font-size:0.8rem;color:#555">Celkem ks</th>
+        </tr></thead>
+        <tbody id="summary-tbody"></tbody>
+        <tfoot><tr style="border-top:2px solid #e0e8f5;background:#f8faff">
+          <td colspan="2" style="padding:8px 10px;font-weight:700;font-size:0.88rem">Celkem</td>
+          <td id="summary-total" style="padding:8px 10px;text-align:right;font-weight:700;font-size:1rem;color:#1a3a5c"></td>
+        </tr></tfoot>
+      </table>
+    </div>
   </div>`;
   dlg.addEventListener('click', e => { if(e.target===dlg) dlg.remove(); });
   document.body.appendChild(dlg);
+  recalcSummary();
+}
+
+function recalcSummary() {
+  const checked = new Set(
+    [...document.querySelectorAll('#product-summary-modal input[data-ci]:checked')]
+      .map(el=>Number(el.dataset.ci))
+  );
+  const totals = {};
+  _customers.forEach((c,ci) => {
+    if(!checked.has(ci)) return;
+    c.items.forEach(it => {
+      if(!it.code) return;
+      if(!totals[it.code]) totals[it.code] = {code:it.code, name:it.name||'', qty:0};
+      totals[it.code].qty += Number(it.qty)||0;
+    });
+  });
+  const rows = Object.values(totals).sort((a,b)=>a.code.localeCompare(b.code));
+  const tbody = document.getElementById('summary-tbody');
+  const totalEl = document.getElementById('summary-total');
+  if(!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="3" style="padding:12px;text-align:center;color:#aaa;font-size:0.85rem">Žádné produkty</td></tr>`;
+    totalEl.textContent = '0';
+    return;
+  }
+  tbody.innerHTML = rows.map(r =>
+    `<tr><td style="padding:6px 10px;font-family:monospace;font-size:0.85rem">${esc(r.code)}</td>
+     <td style="padding:6px 10px;font-size:0.85rem">${esc(r.name)}</td>
+     <td style="padding:6px 10px;text-align:right;font-weight:700">${r.qty}</td></tr>`
+  ).join('');
+  totalEl.textContent = rows.reduce((s,r)=>s+r.qty, 0);
 }
 
 function fmtNum(baseNumber, offset) {
