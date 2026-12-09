@@ -3010,10 +3010,82 @@ function normalizeCode(s){
 
 // Generuje HTML pro seznam neznámých kódů s tlačítky +přidat
 function unknownCodesSpans(codes){
-  return codes.map(c=>{
+  const spans=codes.map(c=>{
     const safe=c.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
     return `<span data-unknown-code="${esc(c)}">${esc(c)} <button onclick="addCodeToDatabase('${safe}')" style="font-size:11px;padding:1px 5px;border:1px solid currentColor;border-radius:3px;background:transparent;cursor:pointer;margin-right:4px;vertical-align:middle">+přidat</button></span>`;
   }).join('');
+  if(codes.length<2) return spans;
+  const allSafe=JSON.stringify(codes).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+  const addAllBtn=`<button onclick="addAllCodesToDatabase(${allSafe})" style="font-size:11px;padding:2px 8px;border:1.5px solid #1a3a5c;border-radius:4px;background:#1a3a5c;color:#fff;cursor:pointer;margin-left:6px;vertical-align:middle;font-weight:600">+ Přidat vše najednou</button>`;
+  return spans+addAllBtn;
+}
+
+function addAllCodesToDatabase(codes){
+  const existing=document.getElementById('add-all-codes-dialog');
+  if(existing) existing.remove();
+  const dlg=document.createElement('div');
+  dlg.id='add-all-codes-dialog';
+  dlg.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border:1px solid #c5d8f5;border-radius:10px;padding:20px 24px;z-index:9999;box-shadow:0 8px 32px rgba(0,0,0,0.22);width:460px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column;';
+  const rows=codes.map((c,i)=>`
+    <tr>
+      <td style="padding:4px 6px;font-family:monospace;font-size:0.82rem;white-space:nowrap;color:#1a3a5c">${esc(c)}</td>
+      <td style="padding:4px 6px"><input data-code-idx="${i}" placeholder="název produktu" style="width:100%;padding:4px 7px;border:1.5px solid #c5d8f5;border-radius:4px;font-size:0.82rem;box-sizing:border-box"></td>
+    </tr>`).join('');
+  dlg.innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:14px;font-weight:600;color:#1a3a5c">Přidat ${codes.length} kódů do databáze</div>
+      <button onclick="document.getElementById('add-all-codes-dialog').remove()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#888">×</button>
+    </div>
+    <div style="font-size:11px;color:#888;margin-bottom:10px">Vyplňte názvy — prázdné řádky se přeskočí.</div>
+    <div style="overflow:auto;flex:1;margin-bottom:12px">
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr style="background:#f0f4fb">
+          <th style="padding:5px 6px;text-align:left;font-size:0.78rem;color:#555;width:110px">Kód</th>
+          <th style="padding:5px 6px;text-align:left;font-size:0.78rem;color:#555">Název</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button onclick="document.getElementById('add-all-codes-dialog').remove()" style="padding:6px 14px;border:1px solid #ddd;border-radius:5px;background:#fff;cursor:pointer;font-size:13px">Zrušit</button>
+      <button onclick="saveAllCodesToDatabase(${JSON.stringify(codes).replace(/</g,'\\u003c')})" style="padding:6px 14px;border:none;border-radius:5px;background:#1a3a5c;color:#fff;cursor:pointer;font-size:13px;font-weight:600">Uložit vše</button>
+    </div>`;
+  document.body.appendChild(dlg);
+  const first=dlg.querySelector('input[data-code-idx]');
+  if(first) first.focus();
+  dlg.querySelectorAll('input[data-code-idx]').forEach(inp=>{
+    inp.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){
+        const next=dlg.querySelector(`input[data-code-idx="${Number(inp.dataset.codeIdx)+1}"]`);
+        if(next) next.focus(); else saveAllCodesToDatabase(codes);
+      }
+      if(e.key==='Escape') dlg.remove();
+    });
+  });
+}
+
+function saveAllCodesToDatabase(codes){
+  const dlg=document.getElementById('add-all-codes-dialog');
+  if(!dlg) return;
+  let saved=0;
+  dlg.querySelectorAll('input[data-code-idx]').forEach((inp,i)=>{
+    const name=inp.value.trim();
+    if(!name) return;
+    const code=codes[i];
+    _productMap[normalizeCode(code)]={code,name};
+    saved++;
+    document.querySelectorAll(`[data-unknown-code="${esc(code)}"]`).forEach(el=>{
+      const parent=el.parentElement;
+      el.remove();
+      if(parent&&!parent.querySelector('[data-unknown-code]')) parent.style.display='none';
+    });
+  });
+  if(saved>0){
+    const count=Object.keys(_productMap).length;
+    localStorage.setItem('vydejka_products_v2',JSON.stringify({count,map:_productMap}));
+    vydUpdateStatusPills();
+  }
+  dlg.remove();
 }
 
 function addCodeToDatabase(code){
