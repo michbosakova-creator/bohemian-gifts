@@ -2773,10 +2773,9 @@ DŮLEŽITÉ pravidla:
 - Zachovej přesně kódy produktů včetně písmen na konci (např. "7523Y00B", "S000 00BC", "7446 66D")
 - Rozliš sekce KS (kusy) a PAR (páry) podle záhlaví tabulky
 - Pokud text obsahuje sekci "Počátek NÁSLEDUJÍCÍ stránky": z ní extrahuj POUZE případný RRP pro POSLEDNÍ položku hlavního textu (pokud jí chybí RRP) — z té sekce nevytahuj žádné nové položky
-- Pro kódy ve formátu 0XXX/XX (vánoční ozdoby): tyto kódy VŽDY začínají "013" nebo "011" — NIKDY "019". Pokud vidíš "019X/XX", jde o chybné přečtení číslice, správně je "013X/XX" (0195→0135, 0197→0137). Kódy 0115/XX jsou správně.
 
 Každá položka:
-- "code": kód produktu (alfanumerický, přesně jak je v textu, např. "2243 70", "S000 00BC", "7461Y67D", "0137/21", "0135/04")
+- "code": kód produktu (alfanumerický, přesně jak je v tučném textu, např. "2243 70", "S000 00BC", "7461Y67D")
 - "name": název produktu (text za kódem, bývá tučně)
 - "qty": objednané množství (číslo ze sloupce KS nebo PAR)
 - "unit": "pár" pokud je položka v sekci s hlavičkou PAR, jinak "ks"
@@ -2842,16 +2841,7 @@ Vrať POUZE validní JSON pole, žádný jiný text ani markdown.`;
           const rrp=rrpMissing?0:parseFloat(String(rawRrp).replace(/\s/g,'').replace(',','.'));
           const unit=String(it.unit||'ks').toLowerCase().startsWith('p')?'pár':'ks';
           const {price:priceWithoutVAT,fromTable}=rrpMissing?{price:null,fromTable:false}:getPriceInfo(rrp);
-          const rawCode=String(it.code).trim();
-          // Přidej vedoucí nulu: 137/xx→0137/xx, 135/xx→0135/xx, 115/xx→0115/xx
-          // Oprav záměnu 3→9: 0197→0137, 0195→0135
-          const normCodeFmt=c=>{
-            let r=c;
-            if(/^\d{3}\/\d{2,3}$/.test(r)) r='0'+r;
-            r=r.replace(/^0197\//,'0137/').replace(/^0195\//,'0135/').replace(/^0117\//,'0115/');
-            return r;
-          };
-          const item={code:normCodeFmt(rawCode),name:String(it.name).trim(),qty:Math.max(1,parseInt(it.qty)||1),rrp,unit,priceWithoutVAT,fromTable,rrpMissing};
+          const item={code:String(it.code).trim(),name:String(it.name).trim(),qty:Math.max(1,parseInt(it.qty)||1),rrp,unit,priceWithoutVAT,fromTable,rrpMissing};
           if(item.code&&item.name) allItems.push(item);
         });
       }
@@ -2922,14 +2912,7 @@ Vrať POUZE validní JSON pole, žádný jiný text ani markdown.`;
       const rrp=rrpMissing?0:parseFloat(String(rawRrp).replace(/\s/g,'').replace(',','.'));
       const unit=String(it.unit||'ks').toLowerCase().startsWith('p')?'pár':'ks';
       const {price:priceWithoutVAT,fromTable}=rrpMissing?{price:null,fromTable:false}:getPriceInfo(rrp);
-      const rawCode=String(it.code).trim();
-      const fixCode=c=>{
-        let r=c;
-        if(/^\d{3}\/\d{2,3}$/.test(r)) r='0'+r;
-        r=r.replace(/^0197\//,'0137/').replace(/^0195\//,'0135/').replace(/^0117\//,'0115/');
-        return r;
-      };
-      const item={code:fixCode(rawCode),name:String(it.name).trim(),qty:Math.max(1,parseInt(it.qty)||1),rrp,unit,priceWithoutVAT,fromTable,rrpMissing};
+      const item={code:String(it.code).trim(),name:String(it.name).trim(),qty:Math.max(1,parseInt(it.qty)||1),rrp,unit,priceWithoutVAT,fromTable,rrpMissing};
       if(item.code&&item.name) allItems.push(item);
     });
     if(!allItems.length) throw new Error('Nepodařilo se načíst žádné položky.');
