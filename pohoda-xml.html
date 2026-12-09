@@ -2841,7 +2841,9 @@ Vrať POUZE validní JSON pole, žádný jiný text ani markdown.`;
           const rrp=rrpMissing?0:parseFloat(String(rawRrp).replace(/\s/g,'').replace(',','.'));
           const unit=String(it.unit||'ks').toLowerCase().startsWith('p')?'pár':'ks';
           const {price:priceWithoutVAT,fromTable}=rrpMissing?{price:null,fromTable:false}:getPriceInfo(rrp);
-          const item={code:String(it.code).trim(),name:String(it.name).trim(),qty:Math.max(1,parseInt(it.qty)||1),rrp,unit,priceWithoutVAT,fromTable,rrpMissing};
+          const rawCode=String(it.code).trim();
+          const normCodeFmt=c=>/^\d{3}\/\d{2}$/.test(c)?'0'+c:c;
+          const item={code:normCodeFmt(rawCode),name:String(it.name).trim(),qty:Math.max(1,parseInt(it.qty)||1),rrp,unit,priceWithoutVAT,fromTable,rrpMissing};
           if(item.code&&item.name) allItems.push(item);
         });
       }
