@@ -3402,14 +3402,22 @@ function vydMatchCode(rawCode){
   return {found:false, code:rawCode, name:'—'};
 }
 
+function vydFixCode(c){
+  let r=String(c).trim();
+  if(/^\d{3}\/\d{2,3}$/.test(r)) r='0'+r;
+  r=r.replace(/^0197\//,'0137/').replace(/^0195\//,'0135/').replace(/^0117\//,'0115/');
+  return r;
+}
+
 function vydBuildReviewTable(aiItems){
   const tbody=document.getElementById('vyd-review-tbody');
   tbody.innerHTML='';
   const unknown=[];
   aiItems.forEach((item,idx)=>{
-    const match=vydMatchCode(item.code||'');
-    if(!match.found&&item.code) unknown.push(item.code);
-    vydAppendRow(tbody, idx+1, item.code||'', match, item.quantity||1);
+    const fixedCode=vydFixCode(item.code||'');
+    const match=vydMatchCode(fixedCode);
+    if(!match.found&&fixedCode) unknown.push(fixedCode);
+    vydAppendRow(tbody, idx+1, fixedCode, match, item.quantity||1);
   });
   const warnEl=document.getElementById('vyd-unknown-warn');
   if(warnEl){
