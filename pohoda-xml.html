@@ -2848,7 +2848,7 @@ Vrať POUZE validní JSON pole, žádný jiný text ani markdown.`;
           const normCodeFmt=c=>{
             let r=c;
             if(/^\d{3}\/\d{2,3}$/.test(r)) r='0'+r;
-            r=r.replace(/^0197\//,'0137/').replace(/^0195\//,'0135/');
+            r=r.replace(/^0197\//,'0137/').replace(/^0195\//,'0135/').replace(/^0117\//,'0115/');
             return r;
           };
           const item={code:normCodeFmt(rawCode),name:String(it.name).trim(),qty:Math.max(1,parseInt(it.qty)||1),rrp,unit,priceWithoutVAT,fromTable,rrpMissing};
@@ -2922,7 +2922,14 @@ Vrať POUZE validní JSON pole, žádný jiný text ani markdown.`;
       const rrp=rrpMissing?0:parseFloat(String(rawRrp).replace(/\s/g,'').replace(',','.'));
       const unit=String(it.unit||'ks').toLowerCase().startsWith('p')?'pár':'ks';
       const {price:priceWithoutVAT,fromTable}=rrpMissing?{price:null,fromTable:false}:getPriceInfo(rrp);
-      const item={code:String(it.code).trim(),name:String(it.name).trim(),qty:Math.max(1,parseInt(it.qty)||1),rrp,unit,priceWithoutVAT,fromTable,rrpMissing};
+      const rawCode=String(it.code).trim();
+      const fixCode=c=>{
+        let r=c;
+        if(/^\d{3}\/\d{2,3}$/.test(r)) r='0'+r;
+        r=r.replace(/^0197\//,'0137/').replace(/^0195\//,'0135/').replace(/^0117\//,'0115/');
+        return r;
+      };
+      const item={code:fixCode(rawCode),name:String(it.name).trim(),qty:Math.max(1,parseInt(it.qty)||1),rrp,unit,priceWithoutVAT,fromTable,rrpMissing};
       if(item.code&&item.name) allItems.push(item);
     });
     if(!allItems.length) throw new Error('Nepodařilo se načíst žádné položky.');
