@@ -3986,16 +3986,56 @@ if(savedInvDate) document.getElementById('invoice-date').value=savedInvDate;
 const savedKey=localStorage.getItem('vydejka_api_key');
 if(savedKey) document.getElementById('inv-api-key').value=savedKey;
 
+// Výchozí produkty (vždy zahrnuty jako základ)
+const DEFAULT_PRODUCTS = [
+  {code:'0137/21', name:'pilník malý black&white'},
+  {code:'0137/27', name:'pilník malý barevný malovaný s kameny'},
+  {code:'0137/34', name:'pilník malý barevný Magic sky'},
+  {code:'0135/27', name:'pilník střední barevný, malba s kameny'},
+  {code:'0135/21', name:'pilník střední black&white'},
+  {code:'0135/34', name:'pilník střední barevný Magic sky'},
+  {code:'0137/07', name:'pilník malý krystal m s k'},
+  {code:'0137/44', name:'pilník malý barevný Praha 1920'},
+  {code:'0137/22', name:'pilník malý bar. Red moon'},
+  {code:'0137/08', name:'pilník malý krystal kámen'},
+  {code:'0137/32', name:'pilník malý barevný Jarní louka'},
+  {code:'0137/02', name:'pilník malý barev. s kameny'},
+  {code:'0137/28', name:'pilník malý Blue World'},
+  {code:'0137/71', name:'pilník malý barevný Kočky'},
+  {code:'0137/29', name:'pilník malý Golden Prague'},
+  {code:'0137/46', name:'pilník malý krystal Zahrada'},
+  {code:'0137/47', name:'pilník malý krystal Západ slunce'},
+  {code:'0137/26', name:'pilník malý barevný + motýl'},
+  {code:'0137/73', name:'pilník malý bar krajka'},
+  {code:'0135/44', name:'pilník střední barevný Praha 1920'},
+  {code:'0135/46', name:'pilník střední barevný Zahrada'},
+  {code:'0135/32', name:'pilník střední barevný Jarní louka'},
+  {code:'0135/47', name:'pilník střední krystal Západ slunce'},
+  {code:'0135/12', name:'pilník střední krystal+motýl'},
+  {code:'0135/22', name:'pilník střední Red moon'},
+  {code:'0135/35', name:'pilník střední barevný Magic sky'},
+  {code:'0135/28', name:'pilník střední Blue World'},
+  {code:'0135/71', name:'pilník střední barevný Kočky'},
+  {code:'0137/05', name:'pilník střední krystal malba s kameny'},
+];
+
 // Obnovit produktový seznam z localStorage
 const savedProducts=localStorage.getItem('vydejka_products_v2');
 if(savedProducts){
   try{
     const {count,map}=JSON.parse(savedProducts);
     _productMap=map;
-    document.getElementById('vyd-product-status').textContent=`✓ ${count} produktů načteno z mezipaměti`;
+    // Doplň výchozí produkty pokud v mapě chybí
+    DEFAULT_PRODUCTS.forEach(p=>{ const k=normalizeCode(p.code); if(!_productMap[k]) _productMap[k]={code:p.code,name:p.name}; });
+    document.getElementById('vyd-product-status').textContent=`✓ ${Object.keys(_productMap).length} produktů načteno z mezipaměti`;
     document.getElementById('vyd-product-status').style.color='#1e6b3c';
     if(savedKey){ _settingsOpen=false; document.getElementById('vyd-settings-body').style.display='none'; document.getElementById('vyd-settings-arrow').textContent='▼'; }
   }catch(e){}
+} else {
+  // Žádná uložená data — načti výchozí produkty
+  DEFAULT_PRODUCTS.forEach(p=>{ _productMap[normalizeCode(p.code)]={code:p.code,name:p.name}; });
+  document.getElementById('vyd-product-status').textContent=`✓ ${DEFAULT_PRODUCTS.length} výchozích produktů`;
+  document.getElementById('vyd-product-status').style.color='#1e6b3c';
 }
 
 vydUpdateStatusPills();
