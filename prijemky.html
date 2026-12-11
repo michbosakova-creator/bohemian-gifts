@@ -437,6 +437,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadLastInvoiceNumber();
   if(localStorage.getItem('prijemky_last_customers')) {
     document.getElementById('restore-btn').style.display = '';
+    restoreLastCustomers();
   }
 
   // +1 button: fill field with last used + 1
