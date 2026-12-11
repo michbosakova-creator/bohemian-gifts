@@ -222,6 +222,7 @@ td input.warn { border-color: #e67e22; background: #fff8f2; }
       <button class="btn-primary green" id="btn-dl-faktury" onclick="downloadFaktury()" disabled style="opacity:0.4;cursor:not-allowed">⬇ Stáhnout faktury (ZIP)</button>
       <button class="btn-primary green" onclick="downloadAllXML()">⬇ XML (ZIP)</button>
       <button class="btn-primary green" onclick="downloadAllSeparate()">⬇ XML zvlášť</button>
+      <label id="rescan-label" style="display:none;background:rgba(255,255,255,0.15);border:1.5px dashed rgba(255,255,255,0.5);border-radius:6px;padding:6px 12px;font-size:0.82rem;color:#ffe;cursor:pointer;white-space:nowrap" title="Přidat skeny k fakturám">📎 Přidat skeny<input type="file" accept=".pdf,image/*" multiple style="display:none" onchange="addRescanFiles(this.files)"></label>
       <span id="dl-status"></span>
       <div style="position:relative;margin-left:auto" id="more-menu-wrap">
         <button onclick="toggleMoreMenu()" style="background:rgba(255,255,255,0.15);border:none;border-radius:6px;color:white;padding:7px 12px;font-size:1rem;cursor:pointer;line-height:1" title="Další možnosti">⋯</button>
@@ -386,6 +387,7 @@ function restoreLastCustomers() {
     saveCustomers();
     renderCustomers();
     runValidation();
+    updateRescanVisibility();
     document.getElementById('review-section').style.display = 'block';
     document.getElementById('review-section').scrollIntoView({behavior:'smooth', block:'start'});
   } catch(e) {}
@@ -1332,6 +1334,22 @@ function renderTotals(items) {
 
 function saveCustomers() {
   try { localStorage.setItem('prijemky_last_customers', JSON.stringify(_customers)); } catch(e) {}
+}
+
+function addRescanFiles(files) {
+  Array.from(files).forEach(f => {
+    if(_scans.some(x => x.name === f.name)) return;
+    _scans.push(f);
+  });
+  const lbl = document.getElementById('rescan-label');
+  if(lbl) lbl.style.background = 'rgba(80,180,80,0.35)';
+  document.getElementById('dl-status').textContent = `📎 ${_scans.length} sken${_scans.length>1?'y':''}`;
+}
+
+function updateRescanVisibility() {
+  const lbl = document.getElementById('rescan-label');
+  if(!lbl) return;
+  lbl.style.display = (_customers.length > 0 && _scans.length === 0) ? '' : 'none';
 }
 
 function updateItem(ci,ii,field,value) {
