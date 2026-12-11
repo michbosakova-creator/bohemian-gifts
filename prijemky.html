@@ -418,7 +418,8 @@ function loadLastInvoiceNumber() {
   const last = localStorage.getItem('prijemky_last_invoice');
   const inp = document.getElementById('first-invoice-number');
   if(last) {
-    inp.placeholder = String(parseInt(last)+1);
+    const next = String(parseInt(last)+1);
+    inp.value = next;
     document.getElementById('last-invoice-display').textContent = last;
     document.getElementById('last-invoice-hint').style.display = '';
   }
