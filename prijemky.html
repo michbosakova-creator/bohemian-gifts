@@ -1796,15 +1796,22 @@ async function prepareFaktury() {
       ? _scans
       : _files.filter(f => f.type==='application/pdf' || f.type.startsWith('image/'));
 
+    // Kombinuj skeny jednou před smyčkou (ne pro každého zákazníka znovu)
+    let combined = null;
+    if(scans.length > 0) {
+      dlStatus.textContent = '⏳ Kombinuji skeny…';
+      combined = await combineScansToOnePDF(scans);
+    }
+
     for(let i=0; i<_customers.length; i++) {
       const c = _customers[i];
       const num = startNum + i;
       const safe = (c.customerName||'zakaznik').replace(/[/\\?%*:|"<>]/g,'_').substring(0,30).trim();
       const base = `${num}_${safe}`;
+      dlStatus.textContent = `⏳ Generuji fakturu ${i+1}/${_customers.length}…`;
       zip.file(base + '.xlsx', await generateInvoiceXLSX(c, num));
-      if(scans.length > 0) {
-        const combined = await combineScansToOnePDF(scans);
-        zip.file(`${base}_scan.${combined.ext}`, combined.buffer);
+      if(combined) {
+        zip.file(`${base}_scan.${combined.ext}`, combined.buffer.slice(0));
       }
     }
 
@@ -1816,8 +1823,8 @@ async function prepareFaktury() {
     loadLastInvoiceNumber();
 
     const scanCount = scans.length;
-    dlStatus.textContent = `✅ Připraveno: ${_customers.length} faktur (${startNum}–${startNum+_customers.length-1})` +
-      (scanCount ? ` · ${scanCount} skeny` : ' · bez skenů') +
+    dlStatus.innerHTML = `✅ Připraveno: ${_customers.length} faktur (${startNum}–${startNum+_customers.length-1})` +
+      (scanCount ? ` · ${scanCount} sken${scanCount>1?'y':''}` : ' · <span style="color:#ffcc66">⚠ bez skenů — přidejte soubory výše</span>') +
       ' — klikněte ⬇ Stáhnout ZIP';
     if(btnDl) { btnDl.disabled = false; btnDl.style.opacity = '1'; btnDl.style.cursor = 'pointer'; }
   } catch(e) { dlStatus.textContent = '⚠ ' + e.message; }
