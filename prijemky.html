@@ -384,6 +384,8 @@ function restoreLastCustomers() {
         return it;
       });
     });
+    const _fr = (document.getElementById('first-receipt-number').value||'').trim();
+    if(_fr && /\d$/.test(_fr)) _customers.forEach((c,i) => { c.receiptNumber = fmtNum(_fr, i); });
     saveCustomers();
     renderCustomers();
     runValidation();
