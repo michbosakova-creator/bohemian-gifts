@@ -688,11 +688,12 @@ Nejprve si pro sebe popiš co vidíš: kolik sekcí zákazníků je na stránce,
 
 Pak na úplný konec své odpovědi vlož JSON v tomto formátu (nic za ním):
 <JSON>
-[{"customerName":"jméno zákazníka","items":[{"sourceName":"název přesně ze stránky","qty":ČÍSLO}]}]
+[{"customerName":"jméno zákazníka","page":ČÍSLO_OBRÁZKU,"items":[{"sourceName":"název přesně ze stránky","qty":ČÍSLO}]}]
 </JSON>
 
 Pravidla pro JSON:
 - customerName: přesně jak je napsáno na stránce
+- page: pořadové číslo obrázku (1 = první, 2 = druhý…), na kterém zákazník je; pokud je jen jeden obrázek, vždy 1
 - NIKDY jako zákazníka nepoužij: "P. Bosak", "P. Bošák", "Fa", "P. Bosak (Fa)" ani žádnou jejich variantu — to je název firmy, ne zákazník
 - sourceName: přepiš co vidíš, ale snaž se co nejblíže jednomu z těchto ZNÁMÝCH názvů produktů: 6cm, 8cm, 10cm, 12cm, placka, placka velká, zvon, hvezda malá, hvezda velká, srdce malé, srdce velké, kalíšek, strom, 1valec, 2valec, 3valec, svícen ø12, svícen průměr 12 — pokud vidíš něco co zní podobně, použij správný název ze seznamu
 - qty: přesné číslo ze stránky, NIKDY neodhaduj
@@ -736,7 +737,7 @@ Pravidla pro JSON:
         const t = textOf(d);
         const tm = t.match(/<JSON>\s*([\s\S]*?)\s*<\/JSON>/i);
         const am = (tm ? tm[1] : t).match(/\[[\s\S]*\]/);
-        if(am) { try { merged.push(...JSON.parse(am[0])); } catch(e) {} }
+        if(am) { try { merged.push(...JSON.parse(am[0]).map(c=>({...c, page:i+1}))); } catch(e) {} }
       }
       if(merged.length) { aiText = `<JSON>${JSON.stringify(merged)}</JSON>`; data = {stop_reason:'end_turn'}; }
     }
@@ -785,6 +786,7 @@ Pravidla pro JSON:
 
     // Apply hardcoded + saved mappings to extracted items
     _pendingContent = content;
+    _pagePreviews = previews;
     _pendingExtracted = extracted.map(c=>({...c, items:(c.items||[]).map(it=>{
       const src = (it.sourceName||it.name||'').trim();
       const hard = matchHardcoded(src);
@@ -802,6 +804,7 @@ Pravidla pro JSON:
 }
 
 let _pendingContent = null;
+let _pagePreviews = [];
 
 function showCustomerConfirm(names, previews) {
   const list = document.getElementById('customers-confirm-list');
@@ -1095,6 +1098,7 @@ function buildCustomers() {
   const firstNum = document.getElementById('first-receipt-number').value.trim() || '26OL600001';
   _customers = (_pendingExtracted||[]).map((c,i) => ({
     customerName: c.customerName||'',
+    page: parseInt(c.page)||null,
     ico: '',
     note: '',
     receiptNumber: fmtNum(firstNum, i),
@@ -1275,9 +1279,27 @@ function fmtNum(baseNumber, offset) {
 
 // Render customers
 function renderCustomers() {
-  document.getElementById('customers-list').innerHTML =
-    `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-items:start">` +
-    _customers.map((c,ci) => {
+  const gridOpen = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;align-items:start">`;
+  const pages = [...new Set(_customers.map(c=>c.page).filter(p=>p && _pagePreviews[p-1]))].sort((a,b)=>a-b);
+  const cards = _customers.map((c,ci) => renderCustomerCard(c,ci));
+  const el = document.getElementById('customers-list');
+  if(!pages.length || !_customers.every(c=>c.page && _pagePreviews[c.page-1])) {
+    el.innerHTML = gridOpen + cards.join('') + '</div>';
+    return;
+  }
+  el.innerHTML = pages.map(p => {
+    const mine = cards.filter((h,ci)=>_customers[ci].page===p).join('');
+    return `<div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:18px">
+      <div style="flex:0 0 36%;position:sticky;top:8px;align-self:flex-start">
+        <div style="font-size:0.75rem;font-weight:700;color:#1a3a5c;margin-bottom:4px">Stránka ${p}</div>
+        <img src="data:image/png;base64,${_pagePreviews[p-1]}" style="width:100%;max-height:92vh;object-fit:contain;border:1px solid #dde;border-radius:6px;background:#fff;cursor:zoom-in" onclick="window.open(this.src)">
+      </div>
+      <div style="flex:1;min-width:0">${gridOpen}${mine}</div></div></div>`;
+  }).join('');
+}
+
+function renderCustomerCard(c, ci) {
+  {
     const hasErrors = c.items.some(it=>!it.code);
     return `<div class="customer-card${hasErrors?' has-errors':''}" id="ccard-${ci}" style="padding:14px;margin:0">
       <div class="cust-title" style="margin-bottom:8px">
@@ -1305,7 +1327,7 @@ function renderCustomers() {
         <button class="btn-sm" onclick="downloadSingleXML(${ci})" style="font-size:0.78rem;padding:3px 8px;margin-left:auto">⬇ XML</button>
       </div>
     </div>`;
-  }).join('') + `</div>`;
+  }
 }
 
 function renderItemRow(ci, ii, it, total) {
