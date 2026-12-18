@@ -440,7 +440,6 @@ document.addEventListener('DOMContentLoaded', () => {
   loadLastInvoiceNumber();
   if(localStorage.getItem('prijemky_last_customers')) {
     document.getElementById('restore-btn').style.display = '';
-    restoreLastCustomers();
   }
 
   // +1 button: fill field with last used + 1
@@ -710,17 +709,14 @@ Pravidla pro JSON:
       body: JSON.stringify({model:m, max_tokens:8192, system:systemMsg, messages:[{role:'user', content}]})
     });
 
-    let resp = await makeReq(model);
-    let data = await resp.json();
-    if(data.error) throw new Error(data.error.message);
-
-    // Pokud model odmítl (refusal), zkus druhý model
-    if(data.stop_reason === 'refusal') {
-      const fallback = model === 'claude-haiku-5-5' ? 'claude-sonnet-5-5' : 'claude-haiku-5-5';
-      setStatus('loading', `Model odmítl zpracovat, zkouším ${fallback}…`);
-      resp = await makeReq(fallback);
+    const modelChain = [model, ...['claude-sonnet-5-5','claude-haiku-5-5','claude-opus-5-5'].filter(m=>m!==model)];
+    let data = null;
+    for(const m of modelChain) {
+      if(data) setStatus('info', `<span class="spinner"></span>Model odmítl zpracovat, zkouším ${m}…`);
+      const resp = await makeReq(m);
       data = await resp.json();
       if(data.error) throw new Error(data.error.message);
+      if(data.stop_reason !== 'refusal') break;
     }
 
     const aiText = (data.content?.find(b=>b.type==='text')?.text||'').trim();
@@ -728,7 +724,9 @@ Pravidla pro JSON:
     if(!aiText) {
       const blockTypes = (data.content||[]).map(b=>b.type).join(', ');
       const stopReason = data.stop_reason||'?';
-      throw new Error(`API nevrátilo text. stop_reason: ${stopReason}, bloky: [${blockTypes||'žádné'}]`);
+      throw new Error(stopReason==='refusal'
+        ? 'Všechny modely odmítly sken zpracovat (refusal). Zkus nahrát každou stránku zvlášť, nebo ostřejší sken.'
+        : `API nevrátilo text. stop_reason: ${stopReason}, bloky: [${blockTypes||'žádné'}]`);
     }
 
     // Extract JSON — try multiple patterns in order
