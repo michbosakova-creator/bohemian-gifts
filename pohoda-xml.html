@@ -3379,6 +3379,7 @@ async function vydReadWithAI(){
 
 // ── Review tabulka ────────────────────────────────────────────────────────────
 function vydMatchCode(rawCode){
+  rawCode=vydFixCode(rawCode);
   const norm=normalizeCode(rawCode);
   const product=_productMap[norm];
   if(product) return {found:true, code:product.code, name:product.name};
@@ -3389,6 +3390,7 @@ function vydFixCode(c){
   let r=String(c).trim();
   if(/^\d{3}\/\d{2,3}$/.test(r)) r='0'+r;
   r=r.replace(/^0197\//,'0137/').replace(/^0195\//,'0135/').replace(/^0117\//,'0115/');
+  if(r==='3908') r='F08-3908';
   return r;
 }
 
