@@ -414,6 +414,15 @@ function saveLastReceiptNumber(num) {
   localStorage.setItem('prijemky_last_number', num);
 }
 
+function renumberReceipts() {
+  const v = document.getElementById('first-receipt-number').value.trim();
+  if(!v || !/\d$/.test(v) || !_customers.length) return;
+  _customers.forEach((c,i) => { c.receiptNumber = fmtNum(v, i); });
+  saveCustomers();
+  renderCustomers();
+  runValidation();
+}
+
 function saveFormState() {
   const st = {};
   ['invoice-date','first-invoice-number','first-receipt-number'].forEach(id => { st[id] = document.getElementById(id).value; });
@@ -454,7 +463,8 @@ document.addEventListener('DOMContentLoaded', () => {
   restoreFormState();
   ['invoice-date','first-invoice-number','first-receipt-number'].forEach(id => {
     const el = document.getElementById(id);
-    if(el) { el.addEventListener('input', saveFormState); el.addEventListener('change', saveFormState); }
+    if(el) { el.addEventListener('input', saveFormState);
+    if(id==='first-receipt-number') el.addEventListener('change', renumberReceipts); el.addEventListener('change', saveFormState); }
   });
   if(localStorage.getItem('prijemky_last_customers')) {
     document.getElementById('restore-btn').style.display = '';
@@ -465,6 +475,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const last = localStorage.getItem('prijemky_last_number');
     if(!last) { alert('Zatím žádné předchozí číslo neznám. Zadejte číslo ručně.'); return; }
     document.getElementById('first-receipt-number').value = incrementReceiptNumber(last);
+    renumberReceipts();
   });
 
   // Ctrl+V paste anywhere on page → scan receipt number
@@ -1020,6 +1031,7 @@ async function scanReceiptNumberFromFile(file) {
     // Increment last digits
     const next = incrementReceiptNumber(num);
     document.getElementById('first-receipt-number').value = next;
+    renumberReceipts();
     btn.textContent = '✅ ' + next;
     setTimeout(()=>{ btn.textContent='📋 Ctrl+V'; btn.disabled=false; }, 2000);
     return;
@@ -1834,7 +1846,8 @@ async function generateInvoiceXLSX(customer, invoiceNum) {
 function getStartInvoiceNumber() {
   const inp = document.getElementById('first-invoice-number');
   const val = inp ? inp.value.trim() : '';
-  if(val && /^\d+$/.test(val)) return parseInt(val);
+  const m = val.match(/(\d+)\s*$/);
+  if(m) return parseInt(m[1]);
   const last = localStorage.getItem('prijemky_last_invoice');
   if(last) return parseInt(last) + 1;
   return 107;
