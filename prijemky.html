@@ -414,6 +414,19 @@ function saveLastReceiptNumber(num) {
   localStorage.setItem('prijemky_last_number', num);
 }
 
+function saveFormState() {
+  const st = {};
+  ['invoice-date','first-invoice-number','first-receipt-number'].forEach(id => { st[id] = document.getElementById(id).value; });
+  try { localStorage.setItem('prijemky_form', JSON.stringify(st)); } catch(e) {}
+}
+
+function restoreFormState() {
+  try {
+    const st = JSON.parse(localStorage.getItem('prijemky_form')||'{}');
+    Object.keys(st).forEach(id => { const el = document.getElementById(id); if(el && st[id]) el.value = st[id]; });
+  } catch(e) {}
+}
+
 function loadLastInvoiceNumber() {
   const last = localStorage.getItem('prijemky_last_invoice');
   const inp = document.getElementById('first-invoice-number');
@@ -438,6 +451,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('s-model').value = _validM.includes(_storedM)?_storedM:'claude-sonnet-5-5';
   loadLastReceiptNumber();
   loadLastInvoiceNumber();
+  restoreFormState();
+  ['invoice-date','first-invoice-number','first-receipt-number'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) { el.addEventListener('input', saveFormState); el.addEventListener('change', saveFormState); }
+  });
   if(localStorage.getItem('prijemky_last_customers')) {
     document.getElementById('restore-btn').style.display = '';
   }
@@ -1861,7 +1879,8 @@ async function prepareFaktury() {
 
     // Zapamatuj poslední číslo faktury
     saveLastInvoiceNumber(startNum + _customers.length - 1);
-    loadLastInvoiceNumber();
+    document.getElementById('last-invoice-display').textContent = String(startNum + _customers.length - 1);
+    document.getElementById('last-invoice-hint').style.display = '';
 
     const scanCount = scans.length;
     dlStatus.innerHTML = `✅ Připraveno: ${_customers.length} faktur (${startNum}–${startNum+_customers.length-1})` +
@@ -1871,11 +1890,10 @@ async function prepareFaktury() {
   } catch(e) { dlStatus.textContent = '⚠ ' + e.message; }
 }
 
-function downloadFaktury() {
-  if(!_fakturyBlob) {
-    document.getElementById('dl-status').textContent = '⚠ Nejdříve klikněte na „Vygenerovat faktury"';
-    return;
-  }
+async function downloadFaktury() {
+  if(!_customers.length) return;
+  await prepareFaktury();
+  if(!_fakturyBlob) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(_fakturyBlob);
   a.download = _fakturyFilename || `faktury_${new Date().toISOString().split('T')[0]}.zip`;
