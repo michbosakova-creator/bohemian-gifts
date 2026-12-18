@@ -703,23 +703,43 @@ Pravidla pro JSON:
 
     const systemMsg = 'Jsi asistent firmy Bohemian Gifts, která vyrábí vánoční ozdoby. Zpracováváš interní objednávkové listy své vlastní firmy — ručně psané záznamy, které obsahují jména maloobchodních odběratelů a počty objednaných kusů. Jde o interní podnikový dokument. Tvým úkolem je přepsat data do JSON.';
 
-    const makeReq = (m) => fetch('https://api.anthropic.com/v1/messages', {
+    const makeReq = (m, blocks) => fetch('https://api.anthropic.com/v1/messages', {
       method:'POST',
       headers:{'x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},
-      body: JSON.stringify({model:m, max_tokens:8192, system:systemMsg, messages:[{role:'user', content}]})
+      body: JSON.stringify({model:m, max_tokens:8192, system:systemMsg, messages:[{role:'user', content:blocks}]})
     });
 
     const modelChain = [model, ...['claude-sonnet-5-5','claude-haiku-5-5','claude-opus-5-5'].filter(m=>m!==model)];
-    let data = null;
-    for(const m of modelChain) {
-      if(data) setStatus('info', `<span class="spinner"></span>Model odmítl zpracovat, zkouším ${m}…`);
-      const resp = await makeReq(m);
-      data = await resp.json();
-      if(data.error) throw new Error(data.error.message);
-      if(data.stop_reason !== 'refusal') break;
-    }
+    const callChain = async (blocks) => {
+      let d = null;
+      for(const m of modelChain) {
+        if(d) setStatus('info', `<span class="spinner"></span>Model odmítl zpracovat, zkouším ${m}…`);
+        const resp = await makeReq(m, blocks);
+        d = await resp.json();
+        if(d.error) throw new Error(d.error.message);
+        if(d.stop_reason !== 'refusal') break;
+      }
+      return d;
+    };
+    const textOf = d => (d.content?.find(b=>b.type==='text')?.text||'').trim();
 
-    const aiText = (data.content?.find(b=>b.type==='text')?.text||'').trim();
+    let data = await callChain(content);
+    let aiText = textOf(data);
+
+    // Při odmítnutí zkus každou stránku zvlášť a výsledky sloučit
+    if(!aiText && data.stop_reason === 'refusal') {
+      const imgs = content.filter(b=>b.type==='image');
+      const merged = [];
+      for(let i=0; i<imgs.length; i++) {
+        setStatus('info', `<span class="spinner"></span>Zkouším stránku ${i+1}/${imgs.length} zvlášť…`);
+        const d = await callChain([imgs[i], {type:'text', text: prompt}]);
+        const t = textOf(d);
+        const tm = t.match(/<JSON>\s*([\s\S]*?)\s*<\/JSON>/i);
+        const am = (tm ? tm[1] : t).match(/\[[\s\S]*\]/);
+        if(am) { try { merged.push(...JSON.parse(am[0])); } catch(e) {} }
+      }
+      if(merged.length) { aiText = `<JSON>${JSON.stringify(merged)}</JSON>`; data = {stop_reason:'end_turn'}; }
+    }
 
     if(!aiText) {
       const blockTypes = (data.content||[]).map(b=>b.type).join(', ');
